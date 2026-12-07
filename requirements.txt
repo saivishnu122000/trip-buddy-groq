@@ -1,0 +1,8 @@
+langchain-core
+langchain-groq
+langchain-huggingface
+sentence-transformers
+chromadb
+gradio
+python-dotenv
+pydantic

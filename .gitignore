@@ -1,0 +1,21 @@
+# Secrets
+.env
+
+# Local user memory (personal data, created at runtime)
+memory_store/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Model caches and misc
+output.txt
