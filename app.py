@@ -1,12 +1,13 @@
 """
-app.py  ·  Trip Buddy (Groq edition) — SQLite + RAG + Tools + Local Guide + Memory + Gradio
+app.py  ·  Trip Buddy (final) — Groq + SQLite + RAG + Tools + Local Guide + Memory + Gradio
 ──────────────────────────────────────────────────────────────────────────────────────────
-A local trip-planning agent running on the Groq API:
+Everything from lessons 01-15 in ONE local app, running on the Groq API:
 
-    SQLite      10 destinations (places + stays + costs)
-    RAG         ChromaDB travel notebook + sentence-transformers
-    Tools       db_lookup, list_destinations, compute_trip_cost, local_guide
-    Memory      short-term chat + long-term (facts/trips/rules), see trip_memory.py
+    SQLite      10 destinations (places + stays + costs)          lessons 01, 07, 08
+    RAG         ChromaDB travel notebook + sentence-transformers  lessons 02, 03, 05
+    Tools       db_lookup, list_destinations, compute_trip_cost   lessons 06, 08
+    Local guide things to do / food (in-process tool)             lessons 14, 15
+    Memory      short-term chat + long-term (facts/trips/rules)   lessons 11, 12, 13
     UI          Gradio chat + memory panel in your browser
 
 Run:   python app.py      (or: uv run app.py)     then open http://127.0.0.1:7860
@@ -15,6 +16,7 @@ Needs: GROQ_API_KEY in .env
 
 import inspect
 import json
+import math
 import os
 import sqlite3
 
@@ -24,10 +26,8 @@ from dotenv import load_dotenv
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.tools import tool
 from langchain_groq import ChatGroq
-from langchain_huggingface import HuggingFaceEmbeddings
 
-from trip_costing import trip_cost
-from trip_memory import LongTermMemory, save_session, text_of, trim
+from trip_memory import LocalHashEmbeddings, LongTermMemory, save_session, text_of, trim
 
 load_dotenv()
 
@@ -124,11 +124,7 @@ KB = [
     ("big-group",    "Groups bigger than 6: a villa or homestay is usually cheaper than many hotel rooms.", {"topic": "travel_tip"}),
 ]
 
-embed = HuggingFaceEmbeddings(
-    model_name="sentence-transformers/all-MiniLM-L6-v2",
-    model_kwargs={"device": "cpu"},
-    encode_kwargs={"normalize_embeddings": True},
-)
+embed = LocalHashEmbeddings()
 chroma = chromadb.Client()
 col = chroma.create_collection("trip_tips", metadata={"hnsw:space": "cosine"})
 col.add(ids=[i for i, _, _ in KB], embeddings=embed.embed_documents([t for _, t, _ in KB]),
@@ -141,7 +137,7 @@ def retrieve_context(query: str, n: int = 3) -> str:
 
 
 # =============================================================================
-# 3. Local guide notes (an in-process tool; replaced an earlier separate A2A guide agent)
+# 3. Local guide notes (was a separate A2A agent in lessons 14-15; here it's a tool)
 # =============================================================================
 LOCAL_NOTES = {
     "goa":         "Do: Fort Aguada at sunset, Fontainhas walk in Panaji, Dudhsagar falls. Eat: fish thali, bebinca (veg: mushroom xacuti).",
@@ -182,8 +178,22 @@ def compute_trip_cost(travel_cost_per_person: float, room_price_per_night: float
     Returns: rooms_needed, stay_share_per_person, food_and_fun_per_person, total_per_person,
     and (if a budget was given) within_budget and money_left_per_person (negative = over budget).
     """
-    return trip_cost(travel_cost_per_person, room_price_per_night, daily_spend_per_person,
-                     people, nights, budget_per_person)
+    if people < 1 or nights < 1:
+        return {"error": "people and nights must be at least 1"}
+    rooms_needed = math.ceil(people / 2)
+    stay_share = round(rooms_needed * room_price_per_night * nights / people, 2)
+    food_and_fun = round(daily_spend_per_person * nights, 2)
+    total = round(travel_cost_per_person + stay_share + food_and_fun, 2)
+    result = {
+        "rooms_needed": rooms_needed,
+        "stay_share_per_person": stay_share,
+        "food_and_fun_per_person": food_and_fun,
+        "total_per_person": total,
+    }
+    if budget_per_person and budget_per_person > 0:
+        result["within_budget"] = total <= budget_per_person
+        result["money_left_per_person"] = round(budget_per_person - total, 2)
+    return result
 
 
 @tool

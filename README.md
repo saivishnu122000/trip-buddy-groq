@@ -4,7 +4,7 @@ A conversational trip-planning assistant for groups of friends travelling from B
 
 > Built to explore how an agent can stay grounded (database + tools instead of guessing prices), remember users across sessions, and stay cheap and fast enough to run locally.
 
-<!-- Add a screenshot or GIF here: ![Trip Buddy demo](assets/demo.png) -->
+![Trip Buddy demo]![alt text](image.png)
 
 ## Features
 
